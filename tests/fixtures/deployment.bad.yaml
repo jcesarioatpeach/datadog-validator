@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-service
+spec:
+  template:
+    spec:
+      containers:
+      - name: my-service
+        image: my-service:latest
+        env:
+        - name: DD_ENV
+          value: production
+        - name: DD_SERVICE
+          value: my-service
+        - name: DD_VERSION
+          value: "1.0.0"
+        - name: DD_SERVICE_MAPPING
+          value: "redis:my-service-redis,postgres:my-service-postgres"
+        - name: DD_REDIS_SERVICE
+          value: "my-service-redis"

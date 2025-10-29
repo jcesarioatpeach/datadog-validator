@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-service
+  labels:
+    app: my-service
+    tags.datadoghq.com/env: "{{ .Values.env.FLASK_ENV }}"
+    tags.datadoghq.com/service: "{{ .Chart.Name }}"
+    tags.datadoghq.com/version: "{{ .Values.image.tag }}"
+spec:
+  template:
+    metadata:
+      labels:
+        app: my-service
+        tags.datadoghq.com/env: "{{ .Values.env.FLASK_ENV }}"
+        tags.datadoghq.com/service: "{{ .Chart.Name }}"
+        tags.datadoghq.com/version: "{{ .Values.image.tag }}"
+    spec:
+      containers:
+      - name: my-service
+        image: my-service:latest
+        env:
+        - name: DD_ENV
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['tags.datadoghq.com/env']
+        - name: DD_SERVICE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['tags.datadoghq.com/service']
+        - name: DD_VERSION
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['tags.datadoghq.com/version']
+        - name: DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED
+          value: "true"
