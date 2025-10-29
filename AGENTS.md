@@ -1,237 +1,357 @@
-# AI Assistant Guidance for Datadog Validator
+# AI Assistant Guidance
 
 This file provides guidance to AI assistants when working with code in this repository.
 
 ---
 
-## Project Overview
+## Project Context
 
-**Datadog Validator** is a pure-code validation tool for auditing Datadog telemetry configuration and verifying feature enablement across Python services. It queries the Datadog API to verify telemetry is actually working, not just configured.
+**Datadog Validator** is a standalone pure-code validation tool for auditing Datadog telemetry configuration. It is developed as a git submodule within the amplifier workspace following the workspace pattern for independent version control and documentation.
+
+**Key characteristics:**
+- **Pure code** - No AI, no LLMs, deterministic validation logic only
+- **Validation only** - Reports issues with actionable guidance, never modifies files
+- **Standalone** - Independent repository with its own version control
+- **Well-documented** - Comprehensive documentation in `docs/` directory
+
+---
+
+## Documentation-Driven Workflow
+
+This project follows **Document-Driven Development (DDD)**:
+1. Documentation describes the ideal state (specification)
+2. Code implements what documentation describes
+3. Documentation is the source of truth
+
+**When making changes:**
+1. **Start with docs** - Update relevant documentation first
+2. **Then code** - Align code to match updated documentation
+3. **Verify consistency** - Ensure no conflicting information (context poisoning)
+
+---
+
+## Core Documentation
+
+### For Users
+- **[docs/README.md](./docs/README.md)** - Overview and quick start
+- **[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)** - Complete usage guide with examples
+- **[docs/INTEGRATION.md](./docs/INTEGRATION.md)** - CI/CD integration patterns
+- **[docs/TROUBLESHOOTING.md](./docs/TROUBLESHOOTING.md)** - Common issues and solutions
+
+### For Developers
+- **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - System design, bricks and studs
+- **[docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md)** - How to add validators and extend
+- **[docs/CHANGELOG.md](./docs/CHANGELOG.md)** - Version history
+
+**Always consult these documents before making changes.** They define the specification.
+
+---
 
 ## Core Principles
 
-### 1. Pure Code, No AI Enhancement
-This is a reliability-focused tool. Users need deterministic, trustworthy validation results. No LLM-based analysis or synthesis.
+### 1. Ruthless Simplicity
+- Minimal abstractions
+- Standard library preferred over external dependencies
+- Clear over clever
+- Each validator <100 lines
 
-### 2. Two-Layer Validation
-1. **Local Config Checks**: Scan service files (Dockerfile, Helm charts, dependencies) for proper Datadog setup
-2. **API Verification**: Query Datadog API to verify telemetry features are actually working
+### 2. Validation Only (Never Modify)
+- Read-only operations
+- Report issues with actionable guidance
+- Separate fixer tool handles corrections
 
-### 3. Dual Output Modes
-- **Terminal**: Human-readable output with colors and formatting
-- **JSON**: Machine-readable output for automation and CI/CD integration
+### 3. Pure Code (No AI Enhancement)
+- Deterministic validation logic
+- No LLM-based analysis
+- Reliable, trustworthy results
+- Fast (<1s for local checks)
 
-## Architecture
+### 4. Modular Design (Bricks & Studs)
+- Each validator is independently regeneratable
+- Clear interfaces (studs) between modules (bricks)
+- Standard `FeatureCheckResult` contract
+- Adding validators doesn't touch existing code
 
+---
+
+## Architecture Overview
+
+**Two-layer validation:**
+1. **Local config checks** - Scan files (Dockerfile, Helm, dependencies)
+2. **API verification** - Query Datadog API for runtime telemetry
+
+**Modular bricks:**
+- **Validators** (`src/datadog_validator/validators/`) - Local file validation
+- **API Client** (`src/datadog_validator/api_client.py`) - Runtime telemetry checks
+- **Formatters** (`src/datadog_validator/output/`) - Terminal and JSON output
+- **CLI** (`src/datadog_validator/cli.py`) - Command orchestration
+
+**Standard interface:**
+```python
+def validate_X(service_dir: str) -> dict[str, FeatureCheckResult]:
+    """
+    Args:
+        service_dir: Absolute path to service root
+
+    Returns:
+        Dictionary mapping check names to results
+    """
 ```
-datadog-validator/
-├── src/datadog_validator/
-│   ├── api_client.py          # Datadog API client with feature checks
-│   ├── cli.py                 # Click CLI interface
-│   ├── output/
-│   │   ├── json_formatter.py      # JSON output formatter
-│   │   └── terminal_formatter.py  # Terminal output formatter
-│   └── validators/
-│       ├── dockerfile.py          # Dockerfile validation
-│       ├── helm.py                # Helm chart validation
-│       ├── dependencies.py        # ddtrace version checks
-│       └── service_inference.py   # Service mapping checks
-└── tests/
-    └── ...
-```
 
-## Development Guidelines
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for complete system design.
 
-### Code Style
-- Python 3.11+ with type hints
-- Line length: 120 characters
-- Use `ruff` for linting and formatting
-- Follow PEP 8 conventions
+---
 
-### Testing
-```bash
-# Run tests
-pytest
+## Development Workflow
 
-# Run with coverage
-pytest --cov=datadog_validator --cov-report=html
-```
+### Before Making Changes
 
-### Dependencies
-- Use standard library when possible
-- Core dependencies:
-  - `datadog-api-client>=2.0.0` - Official Datadog API client
-  - `click>=8.0.0` - CLI framework
-  - `pyyaml>=6.0.0` - YAML parsing for Helm charts
-  - `python-dateutil>=2.8.0` - Date handling
+1. **Read relevant documentation:**
+   - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for design patterns
+   - [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) for development guide
 
-### API Query Strategy
+2. **Check existing code:**
+   - Look at existing validators for patterns
+   - Review tests for expected behavior
 
-**Time Range**: Last 1 hour (configurable)
-- Balances freshness with API rate limits
-- User can override with `--time-range` flag
+3. **Verify scope:**
+   - Does this align with validation-only principle?
+   - Is this appropriate for pure-code approach?
 
-**Feature Detection**: Check for data presence, not feature flags
-- Runtime Metrics: Query for `runtime.python.*` metrics
-- Log Correlation: Query logs for `dd.trace_id` field
-- Distributed Tracing: Query for `trace.*.request.hits` metrics
-- Error Tracking: Query for `trace.*.request.errors` metrics
+### Making Changes
 
-## Telemetry Features Checked
+1. **Update documentation first** (if changing behavior)
+2. **Implement code** to match documentation
+3. **Add tests** for new functionality
+4. **Verify:**
+   ```bash
+   make check  # Linting and formatting
+   make test   # Run test suite
+   ```
 
-### Via API
-1. **Runtime Metrics** - `runtime.python.*` metrics
-2. **Log Correlation** - Logs with `dd.trace_id` field
-3. **Distributed Tracing** - Trace/span data
-4. **Error Tracking** - Error spans/traces
-5. **Infrastructure Monitoring** - System metrics (`system.cpu.*`, `docker.*`)
-6. **Log Management** - Service logs
-7. **Version Tagging** - Version tag in metrics/service definition
-8. **Link Source Code** - Git metadata in traces
+### Common Tasks
 
-### Via Local Config
-9. **Live Debugger** - `DD_DYNAMIC_INSTRUMENTATION_ENABLED` env var
-10. **Dynamic Instrumentation** - Config in deployment files
-11. **Service Inference** - No deprecated `DD_SERVICE_MAPPING`
+**Adding a new validator:**
+1. Create `src/datadog_validator/validators/my_check.py`
+2. Implement function: `def validate_my_check(service_dir: str) -> dict[str, FeatureCheckResult]`
+3. Add tests in `tests/test_my_check_validator.py`
+4. Update CLI to call validator
+5. Document in [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)
 
-## Common Tasks
+**Adding API validation check:**
+1. Add method to `DatadogAPIClient` class
+2. Return `FeatureCheckResult` with clear details
+3. Add tests with mocked responses
+4. Document in [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)
 
-### Adding a New Feature Check
+See [docs/CONTRIBUTING.md](./docs/CONTRIBUTING.md) for detailed examples.
 
-1. Add method to `DatadogAPIClient` in `api_client.py`
-2. Return `FeatureCheckResult` with:
-   - `enabled`: bool
-   - `details`: descriptive message
-   - `last_seen`: optional datetime
-   - `metrics_found`: optional list of metrics
-   - `error`: optional error message
-3. Update `validate_service()` to call your new check
-4. Add test in `tests/test_api_client.py`
-
-### Adding a Local Config Validator
-
-1. Create new file in `validators/`
-2. Implement validator function that:
-   - Takes service directory path as input
-   - Returns `FeatureCheckResult`
-   - Checks specific config files (Dockerfile, Helm, etc.)
-3. Update CLI to call your validator
-
-### Updating Output Formatters
-
-- **JSON**: Edit `output/json_formatter.py`
-- **Terminal**: Edit `output/terminal_formatter.py`
-- Maintain consistency: both should show same information, just different formats
-
-## Error Handling
-
-### API Errors
-- Catch and log specific exceptions
-- Return `FeatureCheckResult` with `error` field populated
-- Don't crash the entire validation - continue checking other features
-
-### Missing Configuration
-- Return `enabled=False` with descriptive `details`
-- Explain what's missing and how to fix it
-
-### Rate Limiting
-- Use 1-hour time range to minimize API calls
-- Consider implementing caching for rapid re-runs (future enhancement)
+---
 
 ## Testing Strategy
 
-### Unit Tests
-- Mock Datadog API responses
-- Test each feature check independently
-- Test error handling paths
+### Unit Tests (60%)
+- Individual validator functions
+- Mock API responses
+- Test success and failure cases
+- Fast (<1s total)
 
-### Integration Tests
-- Use real Datadog API (with test account)
-- Verify end-to-end validation flows
-- Test against known-good and known-bad configurations
+### Integration Tests (30%)
+- CLI commands end-to-end
+- Real service directories (test fixtures)
+- Output format validation
 
-### Example Test Structure
+### Manual Testing (10%)
+- Run against real services (communicator, webhooks)
+- Verify documentation accuracy
+- Test error message clarity
+
+```bash
+# Run all tests
+make test
+
+# Run specific test
+uv run pytest tests/test_dockerfile_validator.py::test_success -v
+
+# Run with coverage
+uv run pytest --cov=datadog_validator tests/
+```
+
+---
+
+## Code Style
+
+```bash
+# Format code
+ruff format .
+
+# Lint code
+ruff check .
+
+# Auto-fix issues
+ruff check --fix .
+```
+
+**Guidelines:**
+- Python 3.11+ with type hints
+- Line length: 120 characters
+- Docstrings for all public functions
+- Type annotations required
+
+---
+
+## Important Patterns
+
+### FeatureCheckResult Structure
+
 ```python
-def test_runtime_metrics_enabled():
-    """Test runtime metrics detection when metrics are present."""
-    client = DatadogAPIClient(api_key="test", app_key="test")
-    # Mock API response with runtime metrics
-    result = client.check_runtime_metrics("test-service", "dev")
-    assert result.enabled is True
-    assert "runtime.python" in result.details
+from dataclasses import dataclass
+from datetime import datetime
+
+@dataclass
+class FeatureCheckResult:
+    enabled: bool                    # Is feature configured?
+    details: str                     # Human-readable explanation
+    last_seen: datetime | None       # When seen (API checks only)
+    metrics_found: list[str] | None  # Metrics found (API checks)
+    error: str | None                # Actionable fix guidance
 ```
 
-## Usage Examples
+### Actionable Error Messages
 
-### Basic Validation
+✅ **Good:**
+```python
+FeatureCheckResult(
+    enabled=False,
+    details="Missing DD_GIT_REPOSITORY_URL in Dockerfile",
+    error="Add DD_GIT_REPOSITORY_URL to Dockerfile with git repository URL"
+)
+```
+
+❌ **Bad:**
+```python
+FeatureCheckResult(
+    enabled=False,
+    details="Git metadata check failed"  # No actionable guidance
+)
+```
+
+### File Checking Pattern
+
+```python
+def validate_dockerfile(service_dir: str) -> dict[str, FeatureCheckResult]:
+    dockerfile_path = Path(service_dir) / "Dockerfile"
+
+    # Always check existence first
+    if not dockerfile_path.exists():
+        return {
+            "git_metadata": FeatureCheckResult(
+                enabled=False,
+                details="Dockerfile not found",
+                error="Create Dockerfile with DD_GIT_* variables"
+            )
+        }
+
+    # Then read and validate
+    content = dockerfile_path.read_text()
+    # ... validation logic ...
+```
+
+---
+
+## Amplifier Workspace Pattern
+
+This project follows the amplifier workspace pattern:
+
+1. **Independent versioning** - Own git repository as submodule
+2. **Persistent context** - This AGENTS.md provides project-specific guidance
+3. **Standalone operation** - Can be developed/tested independently
+4. **Clear boundaries** - Doesn't depend on parent workspace code
+
+**Working with submodules:**
 ```bash
-# Validate communicator service in dev, sandbox, prod
-datadog-validator validate --service communicator --envs dev,sandbox,prod
+# Update submodule
+cd datadog-validator
+git pull origin main
 
-# JSON output for automation
-datadog-validator validate --service communicator --envs dev,sandbox,prod --output json
+# Make changes
+# ... edit files ...
+
+# Commit within submodule
+git add .
+git commit -m "Add new validator"
+git push origin main
+
+# Update parent workspace reference
+cd ..
+git add datadog-validator
+git commit -m "Update datadog-validator submodule"
 ```
 
-### Local Config Check Only
-```bash
-datadog-validator check-config --service communicator --service-dir ./communicator
-```
+---
 
-### With Custom Time Range
-```bash
-datadog-validator validate --service communicator --envs dev --time-range 24h
-```
+## Design Decisions
 
-## CI/CD Integration
+See `ai_working/ddd/plan.md` (in parent workspace) for comprehensive design rationale.
 
-The JSON output is designed for CI/CD integration:
+**Key decisions:**
+1. **Validation-only** - No auto-fix (separate tool planned)
+2. **Pure code** - No AI enhancement needed
+3. **Standalone submodule** - Independent versioning
+4. **Python + Go support** - Current scope
+5. **API documentation-driven** - Specs before implementation
 
-```yaml
-# Example GitHub Actions workflow
-- name: Validate Datadog Configuration
-  run: |
-    datadog-validator validate \
-      --service ${{ matrix.service }} \
-      --envs prod \
-      --output json > validation.json
-    
-- name: Check Results
-  run: |
-    # Parse JSON and fail if pass rate < 90%
-    python scripts/check_validation.py validation.json
-```
+---
 
-## Git Commit Message Guidelines
+## Common Questions
 
-When creating git commits:
+### "Should I add AI/LLM analysis here?"
+**No.** This is a pure-code project. Reliability and determinism are requirements.
 
-```
-<type>: <subject>
+### "Should the validator fix issues automatically?"
+**No.** Validation only. A separate AI-enhanced fixer tool is planned.
 
-<body>
-```
+### "Can I add complexity to make it more flexible?"
+**No.** Follow ruthless simplicity. Start minimal, grow only as needed.
 
-Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`
+### "Should I add support for language X?"
+Check with maintainers first. Current scope is Python and Go.
 
-## Future Enhancements
+---
 
-Potential improvements (not implemented yet):
-1. **Caching**: Cache API results for rapid re-runs
-2. **Historical Tracking**: Store validation results over time
-3. **Alerting**: Send notifications when validation fails
-4. **Auto-Fix**: Suggest or apply configuration fixes
-5. **Multi-Language Support**: Extend beyond Python (Go, Node.js, etc.)
+## When to Update This File
 
-## Questions?
+Update AGENTS.md when:
+- Adding new core principles or patterns
+- Changing development workflow
+- Adding new documentation files
+- Changing project structure
 
-This is a straightforward pure-code project. If you have questions:
-1. Check the README.md for usage examples
-2. Look at existing code in `api_client.py` for patterns
-3. Review tests for expected behavior
+**Don't document:**
+- Detailed API endpoints (goes in docs/ARCHITECTURE.md)
+- Usage examples (goes in docs/USER_GUIDE.md)
+- Troubleshooting (goes in docs/TROUBLESHOOTING.md)
+
+---
+
+## Related Context
+
+**Parent workspace:**
+- `amplifier/AGENTS.md` - General amplifier guidance
+- `amplifier/WORKSPACE_PATTERN.md` - Submodule pattern explanation
+- `amplifier/docs/document_driven_development/` - DDD methodology
+
+---
 
 ## Remember
 
-- **Reliability over features**: Users depend on accurate validation
-- **Clear error messages**: Help users fix issues, don't just report them
-- **Test thoroughly**: Mock API responses, test error paths
-- **Keep it simple**: This is pure code, no complex abstractions needed
+1. **Documentation is specification** - Update docs first, then code
+2. **Pure code only** - No AI, no LLMs, deterministic logic
+3. **Validation only** - Never modify files
+4. **Ruthless simplicity** - Keep it minimal and clear
+5. **Test thoroughly** - Every validator needs tests
+6. **Actionable errors** - Help users fix issues
+
+---
+
+**Questions?** See comprehensive documentation in [docs/](./docs/) directory.
