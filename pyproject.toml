@@ -1,0 +1,39 @@
+[project]
+name = "datadog-validator"
+version = "0.1.0"
+description = "Datadog telemetry configuration validator"
+requires-python = ">=3.11"
+dependencies = [
+    "datadog-api-client>=2.0.0",
+    "click>=8.0.0",
+    "pyyaml>=6.0.0",
+    "python-dateutil>=2.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.1.0",
+]
+
+[project.scripts]
+datadog-validator = "datadog_validator.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+ignore = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
