@@ -3,8 +3,6 @@
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from datadog_validator.validators.service_inference import validate_service_inference
 
 
@@ -118,7 +116,10 @@ spec:
             results = validate_service_inference(str(service_dir))
 
             assert results["service_inference"].enabled is False
-            assert "Neither DD_SERVICE_MAPPING nor DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED" in results["service_inference"].details
+            assert (
+                "Neither DD_SERVICE_MAPPING nor DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED"
+                in results["service_inference"].details
+            )
 
     def test_missing_deployment(self):
         """Test handling of missing deployment.yaml."""

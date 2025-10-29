@@ -3,8 +3,6 @@
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from datadog_validator.validators.helm import validate_helm
 
 

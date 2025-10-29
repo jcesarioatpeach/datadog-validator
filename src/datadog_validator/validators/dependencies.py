@@ -156,41 +156,29 @@ def _validate_go_dependencies(service_path: Path) -> dict[str, FeatureCheckResul
         return results
 
     # Look for dd-trace-go
-    # gopkg.in/DataDog/dd-trace-go.v1 v1.69.1 (old import path)
-    # github.com/DataDog/dd-trace-go/v2 v2.0.0 (new import path)
+    # gopkg.in/DataDog/dd-trace-go.v1 v1.69.1 (old major version - v1)
+    # github.com/DataDog/dd-trace-go/v2 v2.0.0 (latest major version - v2)
     match_v1 = re.search(r"gopkg\.in/DataDog/dd-trace-go\.v1\s+v([\d.]+)", content)
     match_v2 = re.search(r"github\.com/DataDog/dd-trace-go/v2\s+v([\d.]+)", content)
 
     if match_v2:
-        # Modern v2 import path
+        # Latest major version (v2)
         version = match_v2.group(1)
         results["dd_trace_go_version"] = FeatureCheckResult(
             enabled=True,
-            details=f"dd-trace-go v{version} in go.mod (modern v2 import path - excellent)",
+            details=f"dd-trace-go v{version} in go.mod (latest major version v2 - excellent)",
         )
     elif match_v1:
-        # Old v1 import path
+        # Old major version (v1) - should upgrade to v2
         version = match_v1.group(1)
-        try:
-            version_parts = version.split(".")
-            major = int(version_parts[0])
-            minor = int(version_parts[1]) if len(version_parts) > 1 else 0
-
-            if major >= 1 and minor >= 60:
-                results["dd_trace_go_version"] = FeatureCheckResult(
-                    enabled=True,
-                    details=f"dd-trace-go v{version} in go.mod (good version, but consider migrating to v2 import path)",
-                )
-            else:
-                results["dd_trace_go_version"] = FeatureCheckResult(
-                    enabled=False,
-                    details=f"dd-trace-go v{version} in go.mod (old version, upgrade to >= v1.60.0 or migrate to v2)",
-                )
-        except (ValueError, IndexError):
-            results["dd_trace_go_version"] = FeatureCheckResult(
-                enabled=False,
-                details=f"dd-trace-go v{version} in go.mod (couldn't parse version)",
-            )
+        results["dd_trace_go_version"] = FeatureCheckResult(
+            enabled=False,
+            details=(
+                f"dd-trace-go v{version} in go.mod (old major version v1). "
+                "Upgrade to v2 (github.com/DataDog/dd-trace-go/v2) for latest features and support. "
+                "See: https://github.com/DataDog/dd-trace-go/blob/v2/MIGRATING.md"
+            ),
+        )
     else:
         results["dd_trace_go_version"] = FeatureCheckResult(
             enabled=False,

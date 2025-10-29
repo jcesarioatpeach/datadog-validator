@@ -3,8 +3,6 @@
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from datadog_validator.validators.dependencies import validate_dependencies
 
 
@@ -128,3 +126,66 @@ ddtrace = "==1.19.0"
 
             results = validate_dependencies(tmpdir)
             assert results["ddtrace_version"].enabled is False
+
+    def test_go_v2_latest(self):
+        """Test validation of Go service with latest v2 dd-trace-go."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            go_mod_path = Path(tmpdir) / "go.mod"
+            go_mod_path.write_text("""
+module github.com/example/webhooks
+
+go 1.21
+
+require (
+    github.com/DataDog/dd-trace-go/v2 v2.15.0
+    github.com/redis/go-redis/v9 v9.0.5
+)
+            """)
+
+            results = validate_dependencies(tmpdir)
+
+            assert results["dd_trace_go_version"].enabled is True
+            assert "2.15.0" in results["dd_trace_go_version"].details
+            assert "latest major version v2" in results["dd_trace_go_version"].details
+
+    def test_go_v1_old_major_version(self):
+        """Test detection of old major version v1 dd-trace-go."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            go_mod_path = Path(tmpdir) / "go.mod"
+            go_mod_path.write_text("""
+module github.com/example/webhooks
+
+go 1.21
+
+require (
+    gopkg.in/DataDog/dd-trace-go.v1 v1.69.1
+    github.com/redis/go-redis/v9 v9.0.5
+)
+            """)
+
+            results = validate_dependencies(tmpdir)
+
+            assert results["dd_trace_go_version"].enabled is False
+            assert "1.69.1" in results["dd_trace_go_version"].details
+            assert "old major version v1" in results["dd_trace_go_version"].details
+            assert "Upgrade to v2" in results["dd_trace_go_version"].details
+            assert "MIGRATING.md" in results["dd_trace_go_version"].details
+
+    def test_go_missing_dd_trace(self):
+        """Test detection of missing dd-trace-go in Go service."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            go_mod_path = Path(tmpdir) / "go.mod"
+            go_mod_path.write_text("""
+module github.com/example/service
+
+go 1.21
+
+require (
+    github.com/redis/go-redis/v9 v9.0.5
+)
+            """)
+
+            results = validate_dependencies(tmpdir)
+
+            assert results["dd_trace_go_version"].enabled is False
+            assert "dd-trace-go not found" in results["dd_trace_go_version"].details

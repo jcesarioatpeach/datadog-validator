@@ -50,8 +50,8 @@ def validate(
     # Parse environments
     env_list = [e.strip() for e in envs.split(",")]
 
-    # Parse time range
-    hours = _parse_time_range(time_range)
+    # Parse time range (for future use in API queries)
+    _parse_time_range(time_range)
 
     # Create API client
     client = DatadogAPIClient(api_key=api_key, app_key=app_key)

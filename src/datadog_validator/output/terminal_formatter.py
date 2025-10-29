@@ -17,9 +17,9 @@ def format_terminal(
         Formatted string for terminal display
     """
     lines = []
-    lines.append(f"\n{'='*80}")
+    lines.append(f"\n{'=' * 80}")
     lines.append(f"Datadog Telemetry Validation Report: {service}")
-    lines.append(f"{'='*80}\n")
+    lines.append(f"{'=' * 80}\n")
 
     total_checks = 0
     total_passed = 0
@@ -28,7 +28,7 @@ def format_terminal(
 
     for env_name, features in environments.items():
         lines.append(f"\nEnvironment: {env_name}")
-        lines.append(f"{'-'*80}")
+        lines.append(f"{'-' * 80}")
 
         for feature_name, result in features.items():
             total_checks += 1
@@ -61,9 +61,9 @@ def format_terminal(
                 lines.append(f"    Error: {result.error}")
 
     # Summary
-    lines.append(f"\n{'='*80}")
+    lines.append(f"\n{'=' * 80}")
     lines.append("Summary")
-    lines.append(f"{'='*80}")
+    lines.append(f"{'=' * 80}")
     lines.append(f"Total Checks: {total_checks}")
     lines.append(f"Passed: {total_passed}")
     lines.append(f"Failed: {total_failed}")

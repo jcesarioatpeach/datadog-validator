@@ -71,7 +71,11 @@ def validate_service_inference(service_dir: str) -> dict[str, FeatureCheckResult
         # Check if modern service inference is configured
         # Use DOTALL to match across lines in YAML
         has_modern_inference = bool(
-            re.search(r"DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED.*[\"']?true[\"']?", content, re.IGNORECASE | re.DOTALL)
+            re.search(
+                r"DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED.*[\"']?true[\"']?",
+                content,
+                re.IGNORECASE | re.DOTALL,
+            )
         )
 
         if has_modern_inference:
@@ -84,7 +88,8 @@ def validate_service_inference(service_dir: str) -> dict[str, FeatureCheckResult
                 enabled=False,
                 details=(
                     "Neither DD_SERVICE_MAPPING nor DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED found. "
-                    "Consider enabling modern service inference with DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true"
+                    "Consider enabling modern service inference with "
+                    "DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true"
                 ),
             )
 

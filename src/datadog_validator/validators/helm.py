@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-import yaml
-
 from datadog_validator.api_client import FeatureCheckResult
 
 
