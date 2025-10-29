@@ -6,6 +6,12 @@ import click
 
 from datadog_validator.api_client import DatadogAPIClient
 from datadog_validator.output import format_json, format_terminal
+from datadog_validator.validators import (
+    validate_dependencies,
+    validate_dockerfile,
+    validate_helm,
+    validate_service_inference,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -72,12 +78,50 @@ def validate(
 @click.option("--output", type=click.Choice(["terminal", "json"]), default="terminal", help="Output format")
 def check_config(service: str, service_dir: str, output: str) -> None:
     """Check local configuration files (Dockerfile, Helm charts, etc.)."""
-    click.echo(f"Checking config for service: {service}")
-    click.echo(f"Service directory: {service_dir}")
-    click.echo(f"Output format: {output}")
+    click.echo(f"Checking local configuration for: {service}", err=True)
+    click.echo(f"Service directory: {service_dir}", err=True)
+    click.echo("", err=True)
 
-    # TODO: Implement local config checks
-    click.echo("Config check not yet implemented")
+    # Run all local validators
+    all_results = {}
+
+    # Dockerfile validation
+    click.echo("Checking Dockerfile...", err=True)
+    dockerfile_results = validate_dockerfile(service_dir)
+    all_results.update(dockerfile_results)
+
+    # Helm chart validation
+    click.echo("Checking Helm charts...", err=True)
+    helm_results = validate_helm(service_dir)
+    all_results.update(helm_results)
+
+    # Dependencies validation
+    click.echo("Checking dependencies...", err=True)
+    dependencies_results = validate_dependencies(service_dir)
+    all_results.update(dependencies_results)
+
+    # Service inference validation
+    click.echo("Checking service inference configuration...", err=True)
+    service_inference_results = validate_service_inference(service_dir)
+    all_results.update(service_inference_results)
+
+    click.echo("", err=True)
+
+    # Format results as a single "local" environment
+    environments = {"local": all_results}
+
+    # Format and output results
+    if output == "json":
+        output_text = format_json(service=service, environments=environments)
+    else:
+        output_text = format_terminal(service=service, environments=environments)
+
+    click.echo(output_text)
+
+    # Exit with error code if any checks failed
+    failed_count = sum(1 for result in all_results.values() if not result.enabled)
+    if failed_count > 0:
+        raise click.exceptions.Exit(1)
 
 
 def _parse_time_range(time_range: str) -> int:
